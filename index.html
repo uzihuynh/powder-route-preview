@@ -141,7 +141,7 @@ textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,monospac
 </style>
 <div id="prog" class="prog" hidden></div>
 <div id="err" class="err" hidden></div>
-<section id="verdict" class="verdict" hidden></section><section class="ask1" id="ask1" aria-label="Ask about this drive" hidden><p class="sr" role="status" id="askSay"></p><form id="askForm" autocomplete="off"><label class="ai-lab" for="askIn">Ask about this drive</label><div class="ai-line"><input id="askIn" type="text" maxlength="500" enterkeyhint="send" placeholder="Ask a question"><button class="ai-send" type="submit" aria-label="Ask"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form><div id="askOut"></div></section></div>
+<section id="verdict" class="verdict" hidden></section><section class="ask1" id="ask1" aria-label="Ask about this trip" hidden><p class="sr" role="status" id="askSay"></p><form id="askForm" autocomplete="off"><label class="ai-lab" for="askIn">Ask about this trip</label><div class="ai-line"><input id="askIn" type="text" maxlength="500" enterkeyhint="send" placeholder="Ask a question"><button class="ai-send" type="submit" aria-label="Ask"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16V4M5 9l5-5 5 5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></form><div id="askOut"></div></section></div>
 <div class="climb" id="climb"><svg id="climbSvg" role="img" aria-label="Elevation of the drive"></svg><div class="foot"><p class="say" id="say" hidden></p><div class="strip" id="strip" role="group" aria-label="Same trip on other days" hidden></div></div></div></div><div class="plan"><div class="res">
 <section id="idle"><div class="vh" style="margin:4px 0 14px"><div><h2 class="h">The passes right now</h2><p>Plan a trip to get a verdict for each of your cars.</p></div><div class="upd"><span id="idleUpd">Loading…</span></div></div><div class="grid" id="idleGrid"></div></section>
 
@@ -608,6 +608,7 @@ b,strong{font-weight:700}
 #trip,.an,.ask{scroll-margin:120px 0 16px}
 .an:focus{outline:none}
 @media(prefers-reduced-motion:no-preference){.an{animation:anin .22s ease-out}@keyframes anin{from{transform:translateY(4px)}to{transform:none}}}
+.stl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}.stl li{background:#f4effb;border-radius:12px;padding:10px 12px;display:grid;gap:1px}.stl b{font-size:16px}.stl span{font-size:14px;color:var(--mute)}.stl .stg{font-size:13px;font-weight:600;color:var(--accent,#4b3b9e)}.stl a{font-size:14px;min-height:32px;display:inline-flex;align-items:center;justify-self:start;color:#4b3b9e}
 </style>
 <dialog id="garage">
   <div class="dlg">
@@ -1738,8 +1739,12 @@ function carIn(q,R){const s=clean(q);const all=R.rk.list.map(x=>x);const hit=all
 function passStatus(name,R){const p=PASSES.find(x=>new RegExp(name,'i').test(x.name));if(!p||!R.cc)return null;const near=R.cc.recs.filter(c=>c.inService&&c.num===p.num&&hav([c.lat,c.lon],p.pts[0])<30);return{p,w:worst(near)};}
 const aPc=x=>{const t=pc5(x);return(/^[ou8]/.test(t)?'an ':'a ')+t;};
 const OKRD=/\b(open|closed?|closures?|right now|status|current(?:ly)?|controls?|hold(?:ing)?|blocked|shut)\b/;
+// Places shown in the last few answers.
+const lastStops=()=>{const x=ASK.slice(0,-1).slice(-3).reverse().find(e=>e.a.stops);return x&&x.a.stops;};
 /* Answers one question from this check. Returns {x: text, s: sources, n: preview, q: true to point at QuickMap}. */
 async function answerLocal(q,R){const s=clean(q),V=verdictOf(R),no=V.cls==='v-no',P=R.primary,c=P&&(P.c||P.em),W=askWhen(q,R),stop=no?'This check says '+lowBig(V.big).toLowerCase().replace(/^don.t/,'don’t')+'. ':'';
+ const was=lastStops();if(was&&/\b(open|opens|hours|close|closes|closed)\b/.test(s)&&!/\b(road|pass|summit|highway|freeway|lifts?|resort)\b/.test(s)&&!W.date)return{x:'I can’t see opening hours here. “Hours and directions” opens each place on Google Maps, so check before you count on it.',s:[],stops:was};
+ if(!W.date&&!W.time&&W.shift==null){const w=stopWords(q);if(w)return stopAnswer(R,w);}
  const cs=carIn(q,R);const isWhat=/\b(what if|how about|leave|leaving|depart|head(?:ing)? (?:out|up)|start|go(?:ing)?|instead|better|switch|move|change)\b/.test(s);
  if(cs.length&&!/\bcharg/.test(s)){const x=cs[0],n=shortName(x.v),ch=R.out?carChance(x.v,R.out.cum):null;let t=no?stop+'No car changes that. ':'';if(x.vd.v==='no')t+=(no?'':'No. ')+(x.vd.why||'The '+n+' isn’t safe or legal for this drive.');
   else t+=(no?'':x===R.rk.rec||R.rk.rec&&x.v===R.rk.rec.v?'Yes, that’s the one to take. ':ch>=.5?'Yes, but expect to put chains on. ':'Yes. ')+(ch==null?'':'The '+n+' has '+aPc(ch)+' chance of needing chains on.')+(R.rk.rec&&x.v!==R.rk.rec.v&&!no?' The '+recName(R)+' is the easier car.':'')+(x.fits?'':' It holds '+x.cap+' with gear, and there are '+R.inp.party+' of you.');
@@ -1771,25 +1776,28 @@ async function answerLocal(q,R){const s=clean(q),V=verdictOf(R),no=V.cls==='v-no
 function sugs(R){const asked=ASK.map(a=>a.q),out=[],V=verdictOf(R),far=isoDay(R.inp.dep)!==isoDay(Date.now()),wd=fD(R.inp.dep).split(',')[0];const add=x=>{if(x&&!asked.includes(x)&&!out.includes(x))out.push(x);};
  const L=R.leave,b=L&&L.best&&L.best!==L.base?L.best.dep:R.inp.dep+1.5*H;const t=fT(b).replace(':00','').replace(/ [AP]M/,'');const d=pickDay(R)||(R.days.find(x=>x.n===1));
  if(V.cls==='v-no'){if(d)add('What about '+fD(d.dep).split(',')[0]+'?');add('When does the storm let up?');add('Is the road open right now?');}
- else{if(isoDay(b)===R.raw.date)add('What if we leave at '+t+'?');const o=R.rk.list.find(x=>R.rk.rec&&x.v!==R.rk.rec.v);if(o)add('Can we take the '+shortName(o.v)+'?');if(d)add('Is '+fD(d.dep).split(',')[0]+' better?');add('How is the drive home?');add('Is the road open right now?');}
+ else{if(isoDay(b)===R.raw.date)add('What if we leave at '+t+'?');add('Where can we stop for food?');const o=R.rk.list.find(x=>R.rk.rec&&x.v!==R.rk.rec.v);if(o)add('Can we take the '+shortName(o.v)+'?');if(d)add('Is '+fD(d.dep).split(',')[0]+' better?');add('How is the drive home?');add('Is the road open right now?');}
  add('What could change this?');add('Do we need chains?');return out.slice(0,3);}
 // Long answers may run past the map, so the map keeps its size while they are open.
 function holdStage(on){const st=$('#stage');if(!on||!isDesk()){st.classList.remove('held');return;}if(st.classList.contains('held'))return;st.style.setProperty('--sh',st.clientHeight+'px');st.style.setProperty('--ch',$('#climb').offsetHeight+'px');st.classList.add('held');}
-function renderAskLine(R,focus){holdStage(!!(R&&ASK.length));const box=$('#ask1');box.hidden=!R;if(!R)return;$('#askIn').placeholder='Ask a question about '+fD(R.inp.dep).split(',')[0];const o=$('#askOut'),L=ASK[ASK.length-1];
+function renderAskLine(R,focus){holdStage(!!(R&&ASK.length));const box=$('#ask1');box.hidden=!R;if(!R)return;$('#askIn').placeholder='Food, gas, chains, another day…';const o=$('#askOut'),L=ASK[ASK.length-1];
  if(!L){o.innerHTML='<div class="chs">'+sugs(R).map(x=>'<button class="ch" type="button" data-q="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div>';return;}
- const A=L.a,src=(A.s||[]).filter(k=>SRC[k]).map(k=>SRC[k](A.r||R)).filter(x=>x&&$('#'+x[1])&&!$('#'+x[1]).hidden).map(x=>'<button type="button" class="srcb" data-go="'+x[1]+'"><span class="srcp">'+esc(x[0])+CHEV+'</span></button>').join('')+(A.q?'<a class="srcb" href="https://quickmap.dot.ca.gov/" target="_blank" rel="noopener"><span class="srcp">Open QuickMap'+CHEV+'</span></a>':'');
+ const A=L.a,src=(A.s||[]).filter(k=>SRC[k]).map(k=>SRC[k](A.r||R)).filter(x=>x&&$('#'+x[1])&&!$('#'+x[1]).hidden).map(x=>'<button type="button" class="srcb" data-go="'+x[1]+'"><span class="srcp">'+esc(x[0])+CHEV+'</span></button>').join('')+(A.map?'<a class="srcb" href="https://www.google.com/maps/search/?api=1&amp;query='+encodeURIComponent(A.map)+'" target="_blank" rel="noopener"><span class="srcp">Look on Google Maps'+CHEV+'</span></a>':'')+(A.q?'<a class="srcb" href="https://quickmap.dot.ca.gov/" target="_blank" rel="noopener"><span class="srcp">Open QuickMap'+CHEV+'</span></a>':'');
  const lab=N=>{const r=A.r.raw,n=N.raw;return n.date!==r.date?fDs(N.inp.dep):n.time!==r.time?fT(N.inp.dep):'home '+fDT(N.inp.retDep);};
  const act=!A.n||L.st==='used'||L.st==='kept'||A.r!==R?'':'<div class="acts2"><button class="btn primary" type="button" data-use>'+esc((A.n.raw.date!==A.r.raw.date?'Switch to ':'Use ')+lab(A.n))+'</button><button class="btn" type="button" data-keep>Keep my plan</button></div>';
  const done=L.st==='used'?'<p class="done1"><b>Plan changed.</b><button class="lnk" type="button" data-undo>Undo</button></p>':L.st==='kept'?'<p class="done1"><b>Your plan is unchanged.</b></p>':'';
  const old=ASK.slice(0,-1).reverse();
- o.innerHTML='<div class="an" tabindex="-1"><p class="aq">'+esc(L.q)+'</p><p class="at">'+esc(L.wait?'Checking…':A.x)+'</p>'+(A.n&&!L.wait?cmpTable(A.r,A.n):'')+(src?'<div class="srcs">'+src+'</div>':'')+act+done+'</div>'+(L.wait?'':'<div class="chs">'+sugs(R).slice(0,2).map(x=>'<button class="ch" type="button" data-q="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div>')+
+ o.innerHTML='<div class="an" tabindex="-1"><p class="aq">'+esc(L.q)+'</p><p class="at">'+esc(L.wait?'Checking…':A.x)+'</p>'+(A.n&&!L.wait?cmpTable(A.r,A.n):'')+(A.stops&&!L.wait?stopList(A.stops):'')+(src?'<div class="srcs">'+src+'</div>':'')+act+done+'</div>'+(L.wait?'':'<div class="chs">'+sugs(R).slice(0,2).map(x=>'<button class="ch" type="button" data-q="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div>')+
   '<div class="ft">'+(old.length?'<button class="lnk" type="button" data-early aria-expanded="'+!!ASK.early+'">'+(ASK.early?'Hide earlier':'Earlier questions')+' ('+old.length+')</button>':'')+'<button class="lnk" type="button" data-clear>Clear</button></div>'+(ASK.early&&old.length?'<ul class="old">'+old.map(e=>'<li><b>'+esc(e.q)+'</b><span>'+esc(e.a.x)+'</span></li>').join('')+'</ul>':'')+
-  '<p class="disc">'+(L.ai?'Written by AI from this check, and it can be wrong. ':'Answers use this check. ')+'Confirm on <a href="https://quickmap.dot.ca.gov/" target="_blank" rel="noopener">QuickMap</a> before you leave.</p>';
+  '<p class="disc">'+(A.stops?'Places come from Overture Maps and OpenStreetMap. Check hours before you count on a stop. ':L.ai?'Written by AI, and it can be wrong. ':'Answers use this check. ')+'Confirm the road on <a href="https://quickmap.dot.ca.gov/" target="_blank" rel="noopener">QuickMap</a> before you leave.</p>';
  if(focus){const f=o.querySelector('[data-use]');if(f)f.focus();}}
 let askBusy=false;async function ask(q){q=q.trim();if(!q||!S||askBusy)return;askBusy=true;const R=S;const L={q:q[0].toUpperCase()+q.slice(1),a:{x:''},wait:true};ASK.push(L);if(ASK.length>20)ASK.shift();ASK.early=false;renderAskLine(R);
- let a=null;try{a=await answerLocal(q,R);}catch(e){console.error(e);}
- if(!a&&AI.ok){try{a=await aiAsk(q,R);L.ai=!!a;}catch(e){}}
- if(!a)a={x:'I don’t have that in this check. I can answer about leaving at another time or day, your cars, chains, ice, the storm, the road right now and the drive home.',s:[],q:true};
+ let a=null;const byAI=async()=>{if(AI.ok&&!a)try{a=await aiAsk(q,R);L.ai=!!(a&&!a.stops&&!a.n);}catch(e){}};
+ // A follow-up like “is the second one open?” needs the earlier answers, so it goes to the AI first.
+ const W=askWhen(q,R),follow=ASK.length>1&&!(lastStops()&&/\b(open|hours|closes?)\b/.test(clean(q)))&&!W.date&&!W.time&&W.shift==null&&!stopWords(q)&&!sugs(R).includes(q)&&/\b(that|those|these|them|they|there|it|ones?|first|second|third|last|which of|closest|instead|why|and|also|what about|how about)\b/.test(clean(q));
+ if(follow)await byAI();if(!a)try{a=await answerLocal(q,R);}catch(e){console.error(e);}
+ if(!follow)await byAI();
+ if(!a)a={x:'I don’t have that in this check. I can help with another time or day, your cars, chains, the weather, the road right now, the drive home, and food, gas or restroom stops.',s:[],q:true};
  askBusy=false;if(S!==R){ASK=ASK.filter(x=>x!==L);renderAskLine(S);return;}a.r=R;L.a=a;L.wait=false;renderAskLine(R);$('#askOut .an').scrollIntoView({block:'nearest'});$('#askSay').textContent=L.q+' '+a.x;}
 $('#askForm').addEventListener('submit',e=>{e.preventDefault();const i=$('#askIn'),q=i.value;if(askBusy||!q.trim())return;i.value='';ask(q);});
 // Take a preview as the plan, or go back.
@@ -1842,6 +1850,39 @@ $('#cams').addEventListener('click',e=>{const v=CAMV;if(!v)return;const a=e.targ
 $('#cams').addEventListener('input',e=>{if(e.target.id==='scrub'){CAMV.back=+e.target.max-+e.target.value;camBack();}});
 setInterval(()=>{if(!document.hidden&&tab==='planner'&&S&&CAMV)renderTripCams(S,true);},18e4);
 
+/* ---------- stops on the way ----------
+   Food, coffee, gas, restrooms, groceries and parts stores near this route, from stops.json. The list has no opening hours, so each stop links to Google Maps for them. */
+const STK={food:['f','r'],restaurant:['r'],coffee:['c'],gas:['g'],restroom:['b'],groceries:['s'],parts:['a']},STN={food:'food',restaurant:'a restaurant',coffee:'coffee',gas:'gas',restroom:'a restroom',groceries:'groceries',parts:'chains and car parts'};
+let STP=null;const stopData=()=>STP||(STP=getJSON('stops.json',{timeout:15000}).then(j=>j.p.map(p=>({k:p[0],n:p[1]||'Public restroom',town:j.towns[p[2]],lat:p[3],lon:p[4]}))).catch(e=>{STP=null;throw e;}));
+const stNorm=s=>String(s).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
+const CHAINS=['McDonald’s','Starbucks','In-N-Out','Taco Bell','Burger King','Chick-fil-A','Subway','Chipotle','Wendy’s','Jack in the Box','Denny’s','IHOP','Panera','Peet’s','Dutch Bros','Dunkin','Black Bear Diner','Carl’s Jr','Panda Express','Raising Cane','KFC','Popeyes','Five Guys','Habit','Safeway','Raley’s','Costco','Walmart','Target','Trader Joe','Whole Foods','Chevron','Shell','Arco','Valero','O’Reilly','AutoZone','NAPA','Les Schwab'];
+// A plain request for a stop, answered without AI. Returns {kind, name, near, home} or null.
+function stopWords(q){const s=clean(q),t=stNorm(q),name=CHAINS.find(n=>n!=='Target'&&n!=='Shell'&&n!=='Habit'&&t.includes(stNorm(n)))||(/\bin ?n ?out\b/.test(s)?'In-N-Out':/\bmickey ?d/.test(s)?'McDonald’s':null);
+ const kind=/\b(restrooms?|bathrooms?|toilets?|pee|potty|rest (?:area|stop)s?)\b/.test(s)?'restroom':/\b(gas(?: station)?s?|fuel|fill up|refuel)\b/.test(s)?'gas':/\b(coffee|cafe|espresso|latte)\b/.test(s)?'coffee':/\b(?:buy|get|find|where|pick up)\b.*\bchains?\b.*\b(?:buy|store|shop|from|on the way)\b|\bbuy (?:tire |snow )?chains?\b|\b(auto parts|parts store)\b/.test(s)?'parts':/\b(grocer(?:y|ies)|supermarket|snacks)\b/.test(s)?'groceries':/\b(eat|food|lunch|breakfast|dinner|hungry|burgers?|fast food|restaurants?|bite)\b/.test(s)?'food':null;
+ if(!name&&!kind||/\b(resort|lodge|mountain|slopes?|cost|price|how much|electric|mpg)\b/.test(s))return null;return{kind,name,near:null,q,home:/\b(home|way back|return|drive back)\b/.test(s)};}
+function climbKm(R){const fc=R.on.find(c=>c.out&&c.lv>=1&&!c.info),s=R.prof&&R.prof.find(x=>x.ft>4000);const top=R.primary?R.primary.km:R.route.km;return Math.min(fc?fc.km:1e9,s?s.km:1e9,Math.max(0,top-(s||fc?0:50)));}
+async function findStops(R,w){const all=await stopData(),rt=R.route,bb=bboxOf(rt.pts,.02),nm=w.name?stNorm(w.name).slice(0,14):'',ks=w.kind&&STK[w.kind],nr=w.near?stNorm(w.near):'';
+ let L=all.filter(p=>p.lat>=bb.s&&p.lat<=bb.n&&p.lon>=bb.w&&p.lon<=bb.e&&(nm?stNorm(p.n).includes(nm):!ks||ks.includes(p.k))).map(p=>{const n=nearestOnRoute(rt,[p.lat,p.lon]);return{...p,d:n.d,km:n.km,t:n.t};}).filter(p=>p.d<=1.7);
+ if(nr){const x=L.filter(p=>stNorm(p.town)===nr);L=x.length?x:[];}
+ // The same place can be listed twice.
+ L.sort((a,b)=>a.d-b.d);const u=[];L.forEach(p=>{if(!u.some(q=>Math.abs(q.km-p.km)<.6&&stNorm(q.n).slice(0,6)===stNorm(p.n).slice(0,6)))u.push(p);});L=u;
+ const end=rt.km,cl=climbKm(R),tot=rt.tcum[rt.tcum.length-1];L.forEach(p=>{p.at=w.home?(R.inp.retDep?R.inp.retDep+(tot-p.t)*1000:null):R.inp.dep+R.offset(p.t)*1000;p.mi=mi(w.home?end-p.km:p.km);});
+ // Well-known places first, then quick food, then sit-down places, which are less likely to be open early.
+ const known=p=>CHAINS.some(c=>stNorm(p.n).includes(stNorm(c)))?0:p.k==='r'?1.2:.5,best=l=>l.slice().sort((a,b)=>a.d+known(a)-b.d-known(b))[0],pick=[],add=(p,tag)=>{if(p&&!pick.includes(p)&&!(w.kind==='restroom'&&pick.some(q=>Math.abs(q.km-p.km)<3))){p.tag=tag;pick.push(p);}};
+ if(nr)L.slice().sort((a,b)=>a.d+known(a)-b.d-known(b)).slice(0,3).forEach(p=>add(p,''));
+ else{const low=L.filter(p=>p.km<=cl),last=low.length?Math.max(...low.map(p=>p.km)):0;add(best(low.filter(p=>p.km>=last-30)),w.home?'After the mountains':'Good last stop before the climb');
+  const mid=cl*.55;add(best(low.filter(p=>Math.abs(p.km-mid)<Math.max(12,cl*.16)&&!pick.some(q=>Math.abs(q.km-p.km)<10))),'About halfway to the climb');add(best(L.filter(p=>p.km>cl+3&&end-p.km<45)),'Near the resort');
+  if(pick.length<2)L.filter(p=>!pick.some(q=>Math.abs(q.km-p.km)<8)).slice(0,3-pick.length).forEach(p=>add(p,''));if(w.home)pick.forEach(p=>{if(/halfway/.test(p.tag))p.tag='';});}
+ return pick.sort((a,b)=>w.home?b.km-a.km:a.km-b.km);}
+async function stopAnswer(R,w){let L;if(!w.near&&w.q)try{const m=stNorm(w.q.replace(/^.*\b(?:in|near|around|at)\b/i,'')),t=/\b(?:in|near|around|at)\b/i.test(w.q)&&(await stopData()).find(p=>p.town.length>3&&m.startsWith(stNorm(p.town)));if(t)w.near=t.town;}catch(e){}
+ const V=verdictOf(R),pre=V.cls==='v-no'?'This check says '+lowBig(V.big).toLowerCase().replace(/^don.t/,'don’t')+'. If you go another day: ':'',what=w.name||STN[w.kind]||'a stop';
+ try{L=await findStops(R,w);}catch(e){console.error(e);return{x:'The list of stops didn’t load. Try again in a moment.',s:[]};}
+ if(!L.length)return{x:'I don’t have '+(w.name?'a '+w.name:what)+' close to this route'+(w.near?' in '+w.near:'')+'. There may be one a little farther off the road.',s:[],map:(w.name||what)+' near '+(w.near||R.inp.from)};
+ const c=L.find(p=>/last stop/.test(p.tag)),x=pre+(L.length===1?'There’s one good spot':'Here are '+['two','three'][L.length-2]+' spots')+' for '+what+(w.home?' on the way home.':w.near?' in '+w.near+'.':' on your way.')+(c&&L.length>1?' '+(c.town||'The marked one')+' is a good last stop before the climb.':'');
+ return{x,s:[],stops:L.map(p=>({n:p.n,town:p.town,at:p.at,mi:p.mi,tag:p.tag,lat:p.lat,lon:p.lon}))};}
+const mapUrl=p=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((p.n==='Public restroom'?p.lat+','+p.lon:p.n+' '+(p.town||p.lat+','+p.lon)));
+const stopList=L=>'<ul class="stl">'+L.map(p=>'<li>'+(p.tag?'<small class="stg">'+esc(p.tag)+'</small>':'')+'<b>'+esc(p.n)+'</b><span>'+esc((p.town?p.town+', ':'')+p.mi+' miles in'+(p.at?', about '+fT(p.at):''))+'</span><a href="'+esc(mapUrl(p))+'" target="_blank" rel="noopener" aria-label="Hours and directions for '+esc(p.n+(p.town?' in '+p.town:''))+'">Hours and directions</a></li>').join('')+'</ul>';
+
 /* ---------- optional AI help ----------
    Our own server, at two addresses because some networks block one. If neither can be reached, everything above still works without it. */
 const AI_URLS=['https://ai.tahoepowderroute.com','https://powder-route-ai.powder-route.workers.dev'];
@@ -1854,10 +1895,14 @@ function factsOf(R){const V=verdictOf(R),P=R.primary,c=P&&(P.c||P.em),f={verdict
  if(R.out)f.chance=pc5(chanceOf(R,R.out))+' chance of needing '+oddsWho(R);if(R.inp.retDep)f.home=fDT(R.inp.retDep)+(R.back?', '+pc5(chanceOf(R,R.back))+' chance of needing '+oddsWho(R):'');if(P)f.pass={name:passName(P),highway:P.hwy||'',cross:fT(P.eta),expected:P.plan==null?'unknown':lvName(P.plan)};if(c)f.weather={temp:Math.round(c.T)+'F',newSnow24h:inch(c.snow24),snowingAtCrossing:(c.snowNow||0)>=.1,iceRisk:c.ice==null?'unknown':ICEW[c.ice]};
  if(R.now)f.now={status:lvName(R.now.lv),where:title(R.now.name),asOf:fT(R.cc&&R.cc.newest||R.finished)};if(R.out){f.road=roadTxt(R.out);f.couldChange=changeTxt(R.out);}f.cars=R.rk.list.slice(0,6).map(x=>({name:shortName(x.v),drive:x.v.drive,verdict:x.vd.label,seats:x.cap}));f.days=R.days.slice(0,9).map(d=>fDs(d.dep)+': '+(d.skip?'skip':pcs(Math.max(d.ch,d.bch))));f.alerts=((P&&P.alerts)||[]).slice(0,3).map(a=>a.event+' until '+fDT(Date.parse(a.ends||a.expires)));return f;}
 // The app's verdict stands. A reply that adds a number we don't have, or sounds like a go when the verdict is no, is not shown.
-function okReply(t,facts,q,no){if(typeof t!=='string'||!t.trim()||t.length>600)return false;const have=new Set((JSON.stringify(facts)+' '+q).match(/\d+/g)||[]);if((t.match(/\d+/g)||[]).some(n=>!have.has(n)))return false;if(no&&/\b(?:safe to|you can go|you(?:’|')ll be fine|should be (?:fine|ok|okay|safe)|go ahead|good to go|is fine|low risk|don(?:’|')t worry)\b/i.test(t))return false;return true;}
-async function aiAsk(q,R){if(AI.n>=8)return null;AI.n++;const facts=factsOf(R),no=verdictOf(R).cls==='v-no';const j=await aiPost('/ask',{q,facts,today:todayStr()},15000);
+function okReply(t,facts,q,no){if(typeof t!=='string'||!t.trim()||t.length>800)return false;const have=new Set((JSON.stringify(facts)+' '+q).match(/\d+/g)||[]);if((t.match(/\d+/g)||[]).some(n=>!have.has(n)))return false;if(no&&/\b(?:safe to|you can go|you(?:’|')ll be fine|should be (?:fine|ok|okay|safe)|go ahead|good to go|is fine|low risk|don(?:’|')t worry)\b/i.test(t))return false;return true;}
+async function aiAsk(q,R){if(AI.n>=20)return null;AI.n++;const facts=factsOf(R),no=verdictOf(R).cls==='v-no';
+ // The last few questions and answers for this trip, so a follow-up makes sense.
+ const past=ASK.filter(x=>!x.wait&&x.a.x).slice(-6).map(x=>({asked:x.q.slice(0,200),plan:fDT((x.a.r||R).inp.dep),answer:(x.a.x+(x.a.stops?' '+x.a.stops.map(p=>p.n+' in '+p.town+', '+p.mi+' miles in, about '+(p.at?fT(p.at):'')+(p.tag?' ('+p.tag+')':'')).join('; '):'')).slice(0,600)}));
+ const j=await aiPost('/ask',{q,facts,past,today:todayStr()},15000);
+ if(j.stops&&(STK[j.stops.kind]||j.stops.name)){const w=j.stops;return stopAnswer(R,{kind:STK[w.kind]?w.kind:null,name:typeof w.name==='string'&&w.name.length<50?w.name:null,near:typeof w.near==='string'&&w.near.length<40?w.near:null,home:!!w.home});}
  if(j.whatif&&typeof j.whatif==='object'){const w=j.whatif,ch={};if(/^\d{4}-\d\d-\d\d$/.test(w.date||'')&&w.date>=todayStr())ch.date=w.date;if(/^([01]\d|2[0-3]):[0-5]\d$/.test(w.time||''))ch.time=w.time;if(Object.keys(ch).some(k=>ch[k]!==R.raw[k])){const N=await whatIf(R,ch);return{x:whatIfText(R,N),s:['est','nws'],n:N};}}
- if(!okReply(j.text,facts,q,no))return null;const saysNo=/\b(?:skip|closed|don(?:’|')t (?:go|leave)|not safe|isn(?:’|')t safe)\b/i.test(j.text.split(/[.!?]/)[0]);return{x:(no&&!saysNo?'This check says '+lowBig(verdictOf(R).big).toLowerCase()+'. ':'')+j.text.trim(),s:(j.sources||[]).filter(x=>['read','car','nws','cal','est','day','chk'].includes(x)).slice(0,2),q:!!j.quickmap};}
+ if(!okReply(j.text,{facts,past},q,no))return null;const saysNo=/\b(?:skip|closed|don(?:’|')t (?:go|leave)|not safe|isn(?:’|')t safe)\b/i.test(j.text.split(/[.!?]/)[0]);return{x:(no&&!saysNo?'This check says '+lowBig(verdictOf(R).big).toLowerCase()+'. ':'')+j.text.trim(),s:(j.sources||[]).filter(x=>['read','car','nws','cal','est','day','chk'].includes(x)).slice(0,2),q:!!j.quickmap};}
 
 /* tab switching: each tab has its own address, so Back and bookmarks work */
 const TABS={planner:()=>{if(!S)loadPasses();},passes:loadPasses,cameras:loadCams,storm:loadStorm,guides:loadGuides,chains:loadChains};

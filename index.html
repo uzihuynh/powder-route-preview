@@ -590,7 +590,7 @@ b,strong{font-weight:700}
 /* road cameras */
 .cams{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 20px 20px;box-shadow:0 1px 2px rgba(19,33,44,.05)}
 .chd{display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}.chd h2{margin:0;font-size:22px;line-height:1.2;font-weight:600;letter-spacing:-.2px}.chd p{margin:0;color:var(--mute);font-size:15px}.chd a{margin:-10px 0 -10px auto;font-weight:600;font-size:15px;min-height:44px;display:inline-flex;align-items:center}
-.lv{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:14px;font-weight:600;white-space:nowrap;background:#e6e1ee;color:var(--ink)}.lv.chain{background:#ffc65c;color:#2b1d00}.lv.r3,.lv.closed{background:#bd342c;color:#fff}.lv.clear{background:#d9f0e2;color:#0f5c36}
+.clv{display:inline-flex;align-items:center;border-radius:999px;padding:2px 10px;font-size:14px;font-weight:600;white-space:nowrap;background:#e6e1ee;color:var(--ink)}.clv.chain{background:#ffc65c;color:#2b1d00}.clv.r3,.clv.closed{background:#bd342c;color:#fff}.clv.clear{background:#d9f0e2;color:#0f5c36}
 .pic{display:block;width:100%;height:auto;aspect-ratio:320/260;background:#dcd5e6;object-fit:contain}
 .one{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr) minmax(0,372px);align-items:start;gap:0 26px;margin-top:14px}.one.two1{grid-template-columns:minmax(0,400px) minmax(0,1fr)}
 .shot{border-radius:12px;overflow:hidden;background:#dcd5e6}.shot a{display:block}.shot.late .pic{opacity:.7}
@@ -1839,7 +1839,7 @@ function routeCctv(R){let p=CCTV.get(R.route);if(p)return p;p=(async()=>{const d
 let CAMV=null;
 async function renderTripCams(R,again){const el=$('#cams'),row=isoDay(R.inp.dep)!==isoDay(Date.now());if(!again){el.hidden=true;el.innerHTML='';CAMV=null;}let v;try{v=await pickCams(R);}catch(e){console.error(e);v=null;}if(S!==R||!v)return;if(again&&CAMV){const u=CAMV.list[CAMV.sel].u,i=v.list.findIndex(c=>c.u===u);if(CAMV.back||CAMV.open)return;if(i>=0)v.sel=i;}CAMV=v;v.row=row;v.R=R;drawCams();}
 const ageMin=t=>Math.max(0,Math.round((Date.now()-t)/6e4));
-function lvPill(c){const b=c.st;return b?'<span class="lv '+lvCls(b.lv)+'">'+(b.lv===0?'No controls':b.lv>=5?'Closed':b.lv>=4?'Holding traffic':esc(b.code))+'</span>':'<span class="lv">Not reported</span>';}
+function lvPill(c){const b=c.st;return b?'<span class="clv '+lvCls(b.lv)+'">'+(b.lv===0?'No controls':b.lv>=5?'Closed':b.lv>=4?'Holding traffic':esc(b.code))+'</span>':'<span class="clv">Not reported</span>';}
 const lvTxt=c=>!c.st?'No report':c.st.lv===0?'No controls':c.st.lv>=5?'Closed':c.st.lv>=4?'Holding traffic':c.st.code;
 function drawCams(focus){const v=CAMV,el=$('#cams');if(!v)return;const R=v.R,c=v.list[v.sel],age=c.pic.at?ageMin(c.pic.at):null,ts=v.list.map(x=>x.pic.at).filter(Boolean),pass=R.inp.dep+R.offset(c.t)*1000,day=fD(R.inp.dep).split(',')[0];
  const oth=v.list.map((x,i)=>i===v.sel?'':'<li><button type="button" data-camsel="'+i+'" aria-label="Show the '+esc(x.n)+' camera"><img class="pic" src="'+x.pic.src+'" alt=""><span><b>'+esc(x.n)+'</b><small class="rl">'+esc(x.role)+'</small><small>'+esc(lvTxt(x))+(x.pic.at?', '+fT(x.pic.at):'')+'</small></span></button></li>').join('');

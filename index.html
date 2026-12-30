@@ -1274,8 +1274,14 @@ const CAMS=[cam('Kingvale',['80'],'hwy80atkingvalewb'),cam('Castle Peak',['80'],
  cam('Truckee Bypass',['267'],'hwy267attruckeebypass'),cam('Brockway Summit',['267'],'hwy267atbrockwaysummit'),cam('Kings Beach',['267','28'],'hwy28athwy267kingsbeach'),cam('Dollar Point',['28'],'hwy28atdollar')];
 const HN={80:'I-80',50:'US-50',88:'SR-88',89:'SR-89',267:'SR-267',28:'SR-28'};
 let camHwy='all',routeCamFor=null;
-const camFig=(c,sub)=>'<figure class="cam"><a href="'+esc(c.u)+'" target="_blank" rel="noopener" aria-label="Open the '+esc(c.n)+' camera full size"><img loading="lazy" alt="Latest Caltrans camera picture at '+esc(c.n)+'" src="'+esc(c.u)+'?t='+Math.floor(Date.now()/12e4)+'" data-cam-img></a><figcaption>'+esc(c.n)+'<small>'+esc(sub)+'</small></figcaption></figure>';
-document.addEventListener('error',e=>{const i=e.target;if(i.dataset&&'camImg' in i.dataset){const o=document.createElement('span');o.className='off';o.textContent='This camera isn’t sending a picture right now.';i.replaceWith(o);}},true);
+const camFig=(c,sub)=>'<figure class="cam"><a href="'+esc(c.u)+'" target="_blank" rel="noopener" aria-label="Open the '+esc(c.n)+' camera full size"><img loading="lazy" crossorigin="anonymous" alt="Latest Caltrans camera picture at '+esc(c.n)+'" src="'+esc(c.u)+'?t='+Math.floor(Date.now()/12e4)+'" data-cam-img></a><figcaption>'+esc(c.n)+'<small>'+esc(sub)+'</small></figcaption></figure>';
+const camOff=(i,msg)=>{const a=i.closest('a'),o=document.createElement('span');o.className='off';o.textContent=msg;if(a)a.setAttribute('aria-label',msg+' Open it at Caltrans.');i.replaceWith(o);};
+/* A down camera still sends a normal picture: navy "Temporarily Unavailable" on white. Snow can be white, but it has no navy lettering. */
+function camDown(i){try{const c=document.createElement('canvas'),w=c.width=64,h=c.height=52,x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0,w,h);const d=x.getImageData(0,0,w,h).data;let white=0,navy=0;
+ for(let k=0;k<d.length;k+=4){const r=d[k],g=d[k+1],b=d[k+2];if(Math.min(r,g,b)>=235)white++;else if(r<150&&b-r>25&&Math.abs(r-g)<20)navy++;}
+ return white/(w*h)>.55&&navy/(w*h)>.02;}catch(e){return false;}}
+document.addEventListener('load',e=>{const i=e.target;if(i.dataset&&'camImg' in i.dataset&&camDown(i))camOff(i,'This camera is down right now.');},true);
+document.addEventListener('error',e=>{const i=e.target;if(!i.dataset||!('camImg' in i.dataset))return;if(i.crossOrigin!==null){i.removeAttribute('crossorigin');i.src=i.src;return;}camOff(i,'This camera isn’t sending a picture right now.');},true);
 function renderCams(){$('#camChips').innerHTML=[['all','All 15']].concat(Object.keys(HN).sort((a,b)=>['80','50','88','89','267','28'].indexOf(a)-['80','50','88','89','267','28'].indexOf(b)).map(k=>[k,HN[k]])).map(x=>'<button type="button" data-hwy="'+x[0]+'" aria-pressed="'+(camHwy===x[0])+'">'+x[1]+'</button>').join('');
  $('#camGrid').innerHTML=CAMS.filter(c=>camHwy==='all'||c.h.includes(camHwy)).map(c=>camFig(c,c.h.map(h=>HN[h]).join(' / '))).join('');$('#camUpd').textContent='Pictures requested '+fT(Date.now())+' · every 2 min';}
 async function renderRouteCams(){const R=S,el=$('#routeCams');if(!R||!R.on.length){el.innerHTML='';return;}

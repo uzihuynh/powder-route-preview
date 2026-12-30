@@ -609,16 +609,17 @@ b,strong{font-weight:700}
 .an:focus{outline:none}
 @media(prefers-reduced-motion:no-preference){.an{animation:anin .22s ease-out}@keyframes anin{from{transform:translateY(4px)}to{transform:none}}}
 .stl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}.stl li{background:#f4effb;border-radius:12px;padding:10px 12px;display:grid;gap:1px}.stl b{font-size:16px}.stl span{font-size:14px;color:var(--mute)}.stl .stg{font-size:13px;font-weight:600;color:var(--accent,#4b3b9e)}.stl a{font-size:14px;min-height:32px;display:inline-flex;align-items:center;justify-self:start;color:#4b3b9e}
-</style>
-<dialog id="garage">
+.hdb{display:flex;gap:8px;flex:none}#garage .hd{position:sticky;top:0;z-index:2;background:var(--p1);padding:10px 0;margin-top:-10px}#gDraft{margin:0 0 10px}
+</style><dialog id="garage">
   <div class="dlg">
-    <div class="hd"><h2 id="gTitle">My garage</h2><button class="btn sm" type="button" id="gClose">Done</button></div>
+    <div class="hd"><h2 id="gTitle">My garage</h2><span class="hdb"><button class="btn sm" type="button" id="gCancel" hidden>Cancel</button><button class="btn sm primary" type="submit" form="vForm" id="gSave" hidden>Save car</button><button class="btn sm" type="button" id="gClose">Done</button></span></div>
+    <p class="hint" id="gDraft" role="status" hidden>You had a car you hadn’t saved. It’s still here: save it, or cancel to drop it.</p>
     <div id="gList" class="gl"></div>
     <div class="acts" id="gListActs"><button class="btn" type="button" id="gAdd">Add a car</button></div>
     <form id="vForm" class="f" hidden autocomplete="off">
       <div class="f2">
         <label class="l">Drivetrain
-          <select name="drive"><option>FWD</option><option>RWD</option><option>AWD</option><option>4WD</option></select>
+          <select name="drive" required><option value="" disabled hidden>Choose one</option><option>FWD</option><option>RWD</option><option>AWD</option><option>4WD</option></select>
         </label>
         <label class="l">Type of car
           <select name="body"><option value="sedan">Sedan or coupe</option><option value="hatch">Hatchback or wagon</option><option value="suv">SUV or crossover</option><option value="suv3">3-row SUV</option><option value="minivan">Minivan</option><option value="truck">Pickup</option></select>
@@ -1272,16 +1273,19 @@ const cars=()=>store.get('cars',[]);
 function gCount(){const n=cars().length;$('#gCount').textContent=n?'('+n+')':'';}
 function renderGarage(){const list=cars();$('#gList').innerHTML=list.length?list.map(v=>'<div class="gi"><div class="t"><b>'+esc(carName(v))+'</b> '+esc(v.trim||'')+'<small>'+esc([v.drive,v.tire,v.tireType,'SAE '+({S:'S',U:'U',W:'W',unknown:'?',none:'no chains'})[v.sae],isEV(v)?'electric':'','fits '+(v.cap||defCap(v))+' w/ gear',v.rack?'rack':''].filter(Boolean).join(' · '))+'</small></div><button class="btn sm" type="button" data-edit="'+esc(v.id)+'">Edit</button><button class="btn sm ghost" type="button" data-del="'+esc(v.id)+'">Delete</button></div>').join(''):'<div class="empty">No cars yet.<div class="acts" style="justify-content:center;margin-top:8px"><button class="btn sm" type="button" data-samples>Load 3 sample cars</button></div></div>';
  $('#gJson').value=JSON.stringify(list,null,1);gCount();}
-function openGarage(add){renderGarage();showForm(add?{}:null);const d=$('#garage');if(!d.open){try{d.showModal();}catch(e){d.setAttribute('open','');}}}
+// A half-entered car is kept in this browser until it's saved or cancelled, so Escape, Back or a refresh can't lose it.
+const carDraft=()=>store.get('carDraft',null);
+function keepDraft(){const f=$('#vForm'),v={};if(editing&&editing.id)v.id=editing.id;[...f.elements].forEach(e=>{if(e.name)v[e.name]=e.type==='checkbox'?e.checked:e.value;});store.set('carDraft',v);}
+function openGarage(add,v){renderGarage();const dr=carDraft();showForm(dr||v||(add?{}:null));$('#gDraft').hidden=!dr;const d=$('#garage');if(!d.open){try{d.showModal();}catch(e){d.setAttribute('open','');}}}
 function capHint(){const f=$('#vForm');const v={body:f.body.value,rack:f.rack.checked};$('#capHint').textContent='People who fit: leave blank to use the rule of thumb, '+defCap(v)+' for a '+BODY[v.body]+(v.rack?' with a roof rack':' without a rack')+'.';f.cap.placeholder=String(defCap(v));$('#msRow').hidden=f.tireType.value!=='all-season';$('#rangeRow').hidden=f.fuel.value==='gas';}
-function showForm(v){const f=$('#vForm');editing=v;f.hidden=!v;$('#gList').hidden=!!v;$('#gListActs').hidden=!!v;$('#gTools').hidden=!!v;$('#gTitle').textContent=v?(v.id?'Edit car':'Add a car'):'My garage';
- if(v){f.reset();['year','make','model','trim','tire','cap','range'].forEach(k=>f[k].value=v[k]||'');f.fuel.value=v.fuel||'gas';f.body.value=v.body||'sedan';f.drive.value=v.drive||'FWD';f.tireType.value=v.tireType||'all-season';f.sae.value=v.sae||'S';f.ms.checked=!!v.ms;f.rack.checked=!!v.rack;capHint();setTimeout(()=>f.drive.focus(),50);}}
-$('#vForm').addEventListener('input',e=>{if(['body','rack','tireType','fuel'].includes(e.target.name))capHint();});
+function showForm(v){const f=$('#vForm');editing=v;f.hidden=!v;$('#gList').hidden=!!v;$('#gListActs').hidden=!!v;$('#gTools').hidden=!!v;$('#gTitle').textContent=v?(v.id?'Edit car':'Add a car'):'My garage';$('#gClose').hidden=!!v;$('#gSave').hidden=$('#gCancel').hidden=!v;$('#gDraft').hidden=true;$('#garage').scrollTop=0;
+ if(v){f.reset();['year','make','model','trim','tire','cap','range'].forEach(k=>f[k].value=v[k]||'');f.fuel.value=v.fuel||'gas';f.body.value=v.body||'sedan';f.drive.value=v.drive||'';f.tireType.value=v.tireType||'all-season';f.sae.value=v.sae||'S';f.ms.checked=!!v.ms;f.rack.checked=!!v.rack;capHint();setTimeout(()=>f.drive.focus(),50);}}
+$('#vForm').addEventListener('input',e=>{if(['body','rack','tireType','fuel'].includes(e.target.name))capHint();keepDraft();});
 $('#vForm').addEventListener('submit',e=>{e.preventDefault();const f=e.target;const tk=f.tire.value.trim()?tireKey(f.tire.value):{pretty:''};if(!tk){f.tire.setCustomValidity('Use the format 215/50R17');f.tire.reportValidity();return;}f.tire.setCustomValidity('');
  const v={id:editing.id||('c'+Date.now().toString(36)),year:f.year.value.trim(),make:f.make.value.trim(),model:f.model.value.trim(),trim:f.trim.value.trim(),body:f.body.value,drive:f.drive.value,tire:tk.pretty,tireType:f.tireType.value,ms:f.tireType.value==='all-season'&&f.ms.checked,sae:f.sae.value,rack:f.rack.checked,fuel:f.fuel.value,range:f.fuel.value!=='gas'&&f.range.value?String(+f.range.value):'',cap:f.cap.value?String(Math.max(1,Math.min(9,parseInt(f.cap.value,10)))):''};
- const list=cars();const i=list.findIndex(x=>x.id===v.id);if(i>=0)list[i]=v;else list.push(v);store.set('cars',list);showForm(null);renderGarage();rerank();loadChains();renderChips();});
+ const list=cars();const i=list.findIndex(x=>x.id===v.id);if(i>=0)list[i]=v;else list.push(v);store.set('cars',list);store.set('carDraft',null);showForm(null);renderGarage();rerank();loadChains();renderChips();});
 $('#vForm').tire.addEventListener('input',e=>e.target.setCustomValidity(''));
-$('#vCancel').addEventListener('click',()=>{showForm(null);renderGarage();});
+['#vCancel','#gCancel'].forEach(b=>$(b).addEventListener('click',()=>{store.set('carDraft',null);showForm(null);renderGarage();}));
 $('#gAdd').addEventListener('click',()=>showForm({}));
 $('#gClose').addEventListener('click',()=>{$('#garage').close();});
 $('#gList').addEventListener('click',e=>{const ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]');
@@ -1564,7 +1568,7 @@ function renderCharge(R){const el=$('#charge');el.hidden=false;const on=evOn(R),
   const n=Math.min(6,R.towns.length);h+='<h3>Last places to charge, by stalls</h3><div class="rows">'+R.towns.slice(-n).map(row).join('')+'</div>'+(R.towns.length>n?'<details><summary>'+(R.towns.length-n)+' earlier towns</summary><div class="rows">'+R.towns.slice(0,-n).map(row).join('')+'</div></details>':'');
   h+='<div class="meta" style="margin-top:10px">Our estimate, assuming you leave with 90%'+(E.known?'':' and have 270 miles of rated range')+'. Cold, climbing and a 30% cushion for holds are counted. Charging time isn’t added to your arrival. Stalls can be full or down, so check your car or charging app before you go.'+(E.known?'':(E.v?' <button class="btn sm" type="button" data-ev-edit="'+esc(E.v.id)+'">Add its range</button>':' <button class="btn sm" type="button" data-open-garage>Add your EV</button>'))+'</div>';}
  el.innerHTML=h;}
-document.addEventListener('click',e=>{const ed=e.target.closest('[data-ev-edit]');if(ed){openGarage(false);showForm(cars().find(x=>x.id===ed.dataset.evEdit));}const a=e.target.closest('[data-ev]'),p=e.target.closest('[data-plug]');if(!S||!(a||p))return;const R=S;if(p)R.plug=p.dataset.plug;else R.evShow=a.dataset.ev!=='off';chgSync(R);loadCharge(R);renderCharge(R);renderCheck(R);foldSums(R);drawScene();if(R.evShow===false&&a)$('#f-charge').open=false;const f=$('#charge '+(p?'[data-plug="'+R.plug+'"]':'[data-ev]'));if(f)f.focus();});
+document.addEventListener('click',e=>{const ed=e.target.closest('[data-ev-edit]');if(ed){openGarage(false,cars().find(x=>x.id===ed.dataset.evEdit));}const a=e.target.closest('[data-ev]'),p=e.target.closest('[data-plug]');if(!S||!(a||p))return;const R=S;if(p)R.plug=p.dataset.plug;else R.evShow=a.dataset.ev!=='off';chgSync(R);loadCharge(R);renderCharge(R);renderCheck(R);foldSums(R);drawScene();if(R.evShow===false&&a)$('#f-charge').open=false;const f=$('#charge '+(p?'[data-plug="'+R.plug+'"]':'[data-ev]'));if(f)f.focus();});
 const bolt=(x,y,big)=>'<g transform="translate('+x.toFixed(1)+' '+y.toFixed(1)+')'+(big?' scale(1.35)':'')+'"><circle r="8.5" fill="#0a6f78" stroke="#fff" stroke-width="2"/><path d="M1.2-5.2-3.4.9H-.4L-1.2 5.2 3.4-.9H.4Z" fill="#fff"/></g>';
 
 /* ---------- trip line: plain words to planner fields ----------
@@ -1661,9 +1665,7 @@ const hmNum=t=>{const[h,m]=t.split(':');return+h*60+ +m;};
 const clock=t=>{const[h,m]=t.split(':');return((+h%12)||12)+':'+m+(+h<12?' AM':' PM');};
 // The car named in the trip line, and whether the garage has it.
 function heardCar(){const c=heard().car;if(!c)return null;const l=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''),own=cars().find(v=>l(v.make)===l(c.make)&&(!c.model||l(v.model).includes(l(c.model))));return{...c,own,name:own?shortName(own):c.model||c.make};}
-function addHeard(){const c=heardCar();openGarage(!c||!c.own);if(c)showForm(c.own||{make:c.make,model:c.model,body:/F-150|Tacoma|Tundra|Silverado|Sierra|Ram|Ridgeline|Gladiator|R1T|Cybertruck|Ranger|Maverick|Frontier|Colorado|Canyon/.test(c.make+c.model)?'truck':/Sienna|Odyssey/.test(c.model)?'minivan':/Outback|Forester|Crosstrek|Ascent|Model [XY]|RAV4|4Runner|Highlander|Land Cruiser|Sequoia|Venza|[CH]R-V|Pilot|Passport|Bronco|Mach-E|Explorer|Escape|Expedition|Suburban|Equinox|Traverse|Tahoe|Yukon|Jeep|CX-|Tucson|Santa Fe|Palisade|Telluride|Sorento|Sportage|EV9|Tiguan|Atlas|XC|R1S|Rogue|Pathfinder|Rover|Durango/.test(c.make+c.model)?'suv':'sedan',fuel:c.make==='Tesla'?'ev-t':undefined});
- // the drive type decides the chain rules, so it is never guessed
- if(c&&!c.own){const d=$('#vForm').drive;d.required=true;d.selectedIndex=-1;}}
+function addHeard(){const c=heardCar();openGarage(true,c&&(c.own||{make:c.make,model:c.model,body:/F-150|Tacoma|Tundra|Silverado|Sierra|Ram|Ridgeline|Gladiator|R1T|Cybertruck|Ranger|Maverick|Frontier|Colorado|Canyon/.test(c.make+c.model)?'truck':/Sienna|Odyssey/.test(c.model)?'minivan':/Outback|Forester|Crosstrek|Ascent|Model [XY]|RAV4|4Runner|Highlander|Land Cruiser|Sequoia|Venza|[CH]R-V|Pilot|Passport|Bronco|Mach-E|Explorer|Escape|Expedition|Suburban|Equinox|Traverse|Tahoe|Yukon|Jeep|CX-|Tucson|Santa Fe|Palisade|Telluride|Sorento|Sportage|EV9|Tiguan|Atlas|XC|R1S|Rogue|Pathfinder|Rover|Durango/.test(c.make+c.model)?'suv':'sedan',fuel:c.make==='Tesla'?'ev-t':undefined}));}
 const isoT=(iso,h=12)=>{const[y,m,d]=iso.split('-').map(Number);return laTime(y,m,d,h);};
 const plainRes=id=>((RES[id]||{}).name||'').replace(/ \((?!NV|Alpine|Yos).*/,'');
 function syncForm(){const{v}=tripVals();if(+v.ret>4&&!$('#ret option[value="'+v.ret+'"]'))$('#ret').add(new Option(v.ret+' days later',v.ret),$('#ret').lastElementChild);
